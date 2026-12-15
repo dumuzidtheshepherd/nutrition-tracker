@@ -99,6 +99,29 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute
 .preview{background:var(--panel);border-radius:12px;padding:12px}
 .preview b{font-size:18px}
 .note{font-size:13px;color:var(--mute)}
+textarea{font:inherit;font-size:16px;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);width:100%;min-height:84px;resize:vertical}
+textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.shot{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.shot img{width:96px;height:96px;object-fit:cover;border-radius:12px;background:var(--panel)}
+.file{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;background:var(--panel);font-weight:500;color:var(--ink);cursor:pointer}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.items{display:flex;flex-direction:column;gap:10px}
+.item{background:var(--panel);border-radius:12px;padding:10px;display:grid;gap:8px}
+.item .top{display:grid;grid-template-columns:minmax(0,1fr) 6.5em auto;gap:8px;align-items:end}
+.item .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.item label{font-size:13px}
+.item input{min-height:40px;padding:0 8px}
+.item .conf{font-size:13px;color:var(--mute)}
+.tot{display:flex;gap:14px;flex-wrap:wrap;font-weight:600}
+.tot span{color:var(--mute);font-weight:400}
+.radio{display:flex;gap:8px;flex-wrap:wrap}
+.radio label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:15px;min-height:44px}
+.radio input,.chk input{width:20px;min-height:20px}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;display:none;z-index:9}
 </style>
 </head>
@@ -132,6 +155,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute
     <div class="actions">
       <button id="bScan" class="pri">Scan barcode</button>
       <button id="bSearch">Search foods</button>
+      <button id="bAI">Photo or describe</button>
       <button id="bCustom">Add custom food</button>
     </div>
     <div id="log"></div>
@@ -205,6 +229,45 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute
   <button class="pri">Save to my foods</button>
 </form></dialog>
 
+<dialog id="dAI"><form class="dlg" id="fAI">
+  <h2><span>Estimate a food or meal</span><button type="button" class="ghost" data-close aria-label="Close">✕</button></h2>
+  <div id="aiIn">
+    <p class="note" style="margin:0">Take or choose a photo, describe what you ate, or both. Claude estimates the portions and macros; you can adjust everything before logging.</p>
+    <div class="shot" style="margin:12px 0">
+      <img id="aiImg" alt="" hidden>
+      <span class="file">Take or choose photo<input type="file" id="aiPhoto" accept="image/*" aria-label="Take or choose photo"></span>
+      <button type="button" id="aiClear" class="ghost" hidden>Remove photo</button>
+    </div>
+    <label>Description<textarea id="aiText" placeholder="e.g. 2 scrambled eggs with cheese, 1 slice sourdough toast with butter, large latte with oat milk"></textarea></label>
+    <div id="aiKeyBox" hidden style="margin-top:12px">
+      <label>Anthropic API key<input id="aiKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <p class="note">Needed once. Create one at console.anthropic.com → API keys. It is stored only on this device and sent only to Anthropic.</p>
+    </div>
+    <p class="msg" id="aiMsg"></p>
+    <button class="pri" id="aiGo" style="width:100%">Estimate macros</button>
+  </div>
+  <div id="aiOut" hidden>
+    <label>Name<input id="aiName"></label>
+    <p class="note" id="aiNotes" style="margin:0"></p>
+    <div class="items" id="aiItems"></div>
+    <button type="button" id="aiAdd">Add an item</button>
+    <div class="tot" id="aiTot"></div>
+    <div class="radio" role="radiogroup" aria-label="How to log">
+      <label><input type="radio" name="aiHow" value="meal" checked> Log as one meal</label>
+      <label><input type="radio" name="aiHow" value="items"> Log items separately</label>
+    </div>
+    <div class="row">
+      <label>Meal<select id="aiMeal"></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="aiSave" checked> Save to my foods for next time</label>
+    <p class="note" style="margin:0">AI estimates can be off by 20% or more, especially for oils, sauces and hidden ingredients.</p>
+    <div class="row">
+      <button type="button" id="aiBack">Start over</button>
+      <button class="pri" id="aiLog">Add to day</button>
+    </div>
+  </div>
+</form></dialog>
+
 <dialog id="dSet"><form class="dlg" id="fSet">
   <h2><span>Settings</span><button type="button" class="ghost" data-close aria-label="Close">✕</button></h2>
   <div class="row">
@@ -214,6 +277,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute
     <label>Fat g<input id="gF" type="number" min="0"></label>
   </div>
   <label>USDA FoodData Central API key<input id="gKey" autocomplete="off"></label>
+  <label>Anthropic API key (for photo and description estimates)<input id="gAKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
   <p class="note">DEMO_KEY works for light use. A free personal key from fdc.nal.usda.gov/api-key-signup raises the limit.</p>
   <button class="pri">Save settings</button>
   <h2 style="margin-top:8px">Your data</h2>
@@ -424,7 +488,7 @@ async function lookup(code){
   code = String(code).trim();
   $('scanMsg').className='msg'; $('scanMsg').textContent=`Found ${code} — looking it up…`;
   // 1) your own database first
-  const mine = Object.values(S.foods).find(f=>f.code===code || f.code==='0'+code || '0'+f.code===code);
+  const mine = Object.values(S.foods).find(f=>f.code && (f.code===code || f.code==='0'+code || '0'+f.code===code));
   if (mine){ $('dAdd').close(); openServe(mine.id); return; }
   // 2) Open Food Facts
   try {
@@ -484,7 +548,7 @@ $('sRes').onclick = e => { const b=e.target.closest('[data-f]'); if(!b) return; 
 function renderMine(){
   const q=$('mineQ').value.trim().toLowerCase();
   const used = {}; for (const d in S.log) for (const e of S.log[d]) used[e.foodId]=(used[e.foodId]||0)+1;
-  const list = Object.values(S.foods).filter(f=>!q || (f.name+' '+f.brand+' '+f.code).toLowerCase().includes(q)).sort((a,b)=>(used[b.id]||0)-(used[a.id]||0));
+  const list = Object.values(S.foods).filter(f=>!f.hidden).filter(f=>!q || (f.name+' '+f.brand+' '+f.code).toLowerCase().includes(q)).sort((a,b)=>(used[b.id]||0)-(used[a.id]||0));
   $('mRes').innerHTML = list.length ? list.map(f=>`<div style="display:flex;gap:6px">${foodBtn(f).replace('class="res"','class="res" style="flex:1"')}<button type="button" data-edit="${esc(f.id)}" aria-label="Edit ${esc(f.name)}">Edit</button></div>`).join('') : '<p class="msg">No saved foods yet. Foods you scan, pick from search or create are kept here.</p>';
 }
 $('mineQ').oninput = renderMine;
@@ -542,9 +606,152 @@ $('fFood').onsubmit = e => {
   S.foods[id]=f; save(); $('dFood').close(); render(); openServe(id);
 };
 
+// ---------- AI estimate (Claude) ----------
+const AI_SCHEMA = {
+  type:'object', additionalProperties:false, required:['meal_name','items','notes'],
+  properties:{
+    meal_name:{type:'string', description:'Short name for the whole food or meal'},
+    notes:{type:'string', description:'One or two sentences on key assumptions, or why nothing could be estimated'},
+    items:{type:'array', items:{
+      type:'object', additionalProperties:false,
+      required:['name','grams','calories','protein_g','carbs_g','fat_g','fiber_g','sugar_g','sodium_mg','confidence'],
+      properties:{
+        name:{type:'string'}, grams:{type:'number', description:'Estimated edible weight of this portion in grams'},
+        calories:{type:'number'}, protein_g:{type:'number'}, carbs_g:{type:'number'}, fat_g:{type:'number'},
+        fiber_g:{type:'number'}, sugar_g:{type:'number'}, sodium_mg:{type:'number'},
+        confidence:{type:'string', enum:['low','medium','high']}
+      }}}
+  }};
+const AI_SYSTEM = `You estimate the nutrition of foods and meals for a personal calorie tracker.
+From the photo and/or description, list each distinct component as its own item (for example the bun, patty, cheese and sauce of a burger only if they are clearly separable; otherwise the whole dish as one item).
+For each item estimate the edible portion weight in grams, then give calories, protein, carbohydrate, fat, fiber, sugar (grams) and sodium (mg) for THAT PORTION, not per 100 g. Use typical USDA-style values for the food as prepared.
+Judge portion size from visual cues such as plate and bowl size, utensils, hands and packaging. Quantities the user states override what you see. Include likely cooking oils, butter, dressings and sauces when they are visible or implied.
+Set confidence to low when portion or ingredients are mostly guesswork.
+If there is no food to estimate, return an empty items list and explain why in notes.`;
+
+let sdkP = null;
+function loadSDK(){
+  if (window.AnthropicSDK) return Promise.resolve(window.AnthropicSDK);
+  return sdkP ||= new Promise((ok, no) => { const sc=document.createElement('script'); sc.src='anthropic-sdk.min.js'; sc.onload=()=>ok(window.AnthropicSDK); sc.onerror=()=>{ sdkP=null; no(new Error('load')); }; document.head.appendChild(sc); });
+}
+// shrink photos before upload: faster on mobile data and fewer image tokens
+async function shrinkImage(file, max=1568){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const sc = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width=Math.round(img.naturalWidth*sc); c.height=Math.round(img.naturalHeight*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const dataUrl = c.toDataURL('image/jpeg', .85);
+    return { dataUrl, b64: dataUrl.split(',')[1] };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+let aiPhoto = null, aiItems = [], aiBusy = false;
+function aiReset(){
+  aiPhoto=null; $('aiImg').hidden=true; $('aiImg').removeAttribute('src'); $('aiClear').hidden=true; $('aiPhoto').value='';
+  $('aiText').value=''; $('aiMsg').textContent=''; $('aiIn').hidden=false; $('aiOut').hidden=true;
+}
+function openAI(){
+  aiReset(); $('aiKeyBox').hidden = !!S.claudeKey;
+  $('aiMeal').innerHTML = MEALS.map(m=>`<option>${m}</option>`).join('');
+  const h=new Date().getHours(); $('aiMeal').value = h<11?'Breakfast':h<15?'Lunch':h<21?'Dinner':'Snacks';
+  $('dAI').showModal(); loadSDK().catch(()=>{});
+}
+$('bAI').onclick = openAI;
+$('aiPhoto').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { aiPhoto = await shrinkImage(f); $('aiImg').src=aiPhoto.dataUrl; $('aiImg').hidden=false; $('aiClear').hidden=false; $('aiMsg').textContent=''; }
+  catch(x){ aiPhoto=null; $('aiMsg').className='msg err'; $('aiMsg').textContent='Could not read that image. Try a JPEG or PNG photo.'; }
+};
+$('aiClear').onclick = () => { aiPhoto=null; $('aiImg').hidden=true; $('aiClear').hidden=true; $('aiPhoto').value=''; };
+$('aiBack').onclick = aiReset;
+
+$('fAI').onsubmit = async e => {
+  e.preventDefault();
+  if (!$('aiOut').hidden) return logAI();
+  if (aiBusy) return;
+  const text = $('aiText').value.trim(), msg=$('aiMsg');
+  if (!aiPhoto && !text){ msg.className='msg err'; msg.textContent='Add a photo or a description first.'; return; }
+  if (!S.claudeKey){ const k=$('aiKey').value.trim(); if(!k){ msg.className='msg err'; msg.textContent='Enter your Anthropic API key.'; $('aiKey').focus(); return; } S.claudeKey=k; save(); }
+  aiBusy=true; $('aiGo').disabled=true; $('aiGo').innerHTML='<span class="spin"></span>Estimating…'; msg.className='msg'; msg.textContent='';
+  try {
+    const { Anthropic, betaJSONSchemaOutputFormat } = await loadSDK();
+    const client = new Anthropic({ apiKey:S.claudeKey, dangerouslyAllowBrowser:true, maxRetries:2 });
+    const content = [];
+    if (aiPhoto) content.push({ type:'image', source:{ type:'base64', media_type:'image/jpeg', data:aiPhoto.b64 } });
+    content.push({ type:'text', text: text ? `Description from the user: ${text}` : 'Estimate the food in this photo.' });
+    const res = await client.beta.messages.parse({
+      model:'claude-opus-5-5', max_tokens:16000,
+      betas:['server-side-fallback-2026-07-01'], fallbacks:'default',
+      output_config:{ effort:'medium', format: betaJSONSchemaOutputFormat(AI_SCHEMA) },
+      system: AI_SYSTEM, messages:[{ role:'user', content }]
+    });
+    if (res.stop_reason==='refusal') throw new Error('The request was declined. Try a different photo or description.');
+    if (res.stop_reason==='max_tokens' || !res.parsed_output) throw new Error('The estimate came back incomplete. Please try again.');
+    const out = res.parsed_output;
+    if (!out.items.length) throw new Error(out.notes || 'No food was recognised. Try a clearer photo or add a description.');
+    aiItems = out.items.map(it => { const g=Math.max(1, it.grams||0), m=100/g;
+      return { name:it.name, g, conf:it.confidence, n:{k:it.calories*m,p:it.protein_g*m,c:it.carbs_g*m,f:it.fat_g*m,fi:it.fiber_g*m,su:it.sugar_g*m,na:it.sodium_mg*m} }; });
+    $('aiName').value = out.meal_name || text.slice(0,60) || 'Meal';
+    $('aiNotes').textContent = out.notes || '';
+    $('aiIn').hidden=true; $('aiOut').hidden=false; renderAI();
+  } catch(x){
+    const A = window.AnthropicSDK?.Anthropic;
+    msg.className='msg err';
+    if (A && x instanceof A.AuthenticationError){ S.claudeKey=''; save(); $('aiKeyBox').hidden=false; $('aiKey').value=''; msg.textContent='That API key was rejected. Check it and enter it again.'; }
+    else if (A && x instanceof A.PermissionDeniedError) msg.textContent='This API key is not allowed to use this model. Check your Anthropic console.';
+    else if (A && x instanceof A.RateLimitError) msg.textContent='Rate limit reached. Wait a minute and try again.';
+    else if (A && x instanceof A.BadRequestError) msg.textContent = /credit|billing/i.test(x.message) ? 'Your Anthropic account has no credit left. Add credit in the Anthropic console.' : 'The request was not accepted: ' + (x.error?.error?.message || x.message);
+    else if (A && x instanceof A.APIConnectionError) msg.textContent='Could not reach Anthropic. Check your connection.';
+    else if (A && x instanceof A.APIError) msg.textContent='Anthropic is having trouble right now. Try again shortly.';
+    else if (x.message==='load') msg.textContent='Could not load the estimator. Check your connection.';
+    else msg.textContent = x.message || 'Something went wrong.';
+  } finally { aiBusy=false; $('aiGo').disabled=false; $('aiGo').textContent='Estimate macros'; }
+};
+
+const AIF = [['k','kcal',0],['p','Protein g',1],['c','Carbs g',1],['f','Fat g',1]];
+function renderAI(){
+  $('aiItems').innerHTML = aiItems.map((it,i)=>`<div class="item" data-i="${i}">
+    <div class="top"><label>Item<input data-k="name" value="${esc(it.name)}"></label><label>Grams<input data-k="g" type="number" min="0" step="any" inputmode="decimal" value="${r0(it.g)}"></label><button type="button" class="ghost" data-rm aria-label="Remove ${esc(it.name)}">✕</button></div>
+    <div class="nums">${AIF.map(([k,l,d])=>`<label>${l}<input data-k="${k}" type="number" min="0" step="any" inputmode="decimal" value="${d?r1(it.n[k]*it.g/100):r0(it.n[k]*it.g/100)}"></label>`).join('')}</div>
+    ${it.conf?`<span class="conf">Confidence: ${esc(it.conf)}</span>`:''}</div>`).join('') || '<p class="msg">No items. Add one below.</p>';
+  aiTotals();
+}
+function aiTotals(){
+  const t={g:0,k:0,p:0,c:0,f:0}; for (const it of aiItems){ t.g+=it.g; for (const k of ['k','p','c','f']) t[k]+=it.n[k]*it.g/100; }
+  $('aiTot').innerHTML = `${r0(t.k)} kcal <span>·</span> P ${r1(t.p)} g <span>·</span> C ${r1(t.c)} g <span>·</span> F ${r1(t.f)} g <span>· ${r0(t.g)} g total</span>`;
+}
+$('aiItems').addEventListener('input', e => {
+  const inp=e.target, box=inp.closest('[data-i]'); if(!box) return;
+  const it=aiItems[+box.dataset.i], k=inp.dataset.k, v=+inp.value||0;
+  if (k==='name') it.name=inp.value;
+  else if (k==='g'){ it.g=v; // changing weight scales every nutrient: refresh the shown numbers
+    box.querySelectorAll('.nums input').forEach(x=>{ const kk=x.dataset.k; x.value = kk==='k'? r0(it.n[kk]*it.g/100) : r1(it.n[kk]*it.g/100); }); }
+  else if (it.g>0) it.n[k] = v/it.g*100;
+  aiTotals();
+});
+$('aiItems').addEventListener('click', e => { const b=e.target.closest('[data-rm]'); if(!b) return; aiItems.splice(+b.closest('[data-i]').dataset.i,1); renderAI(); });
+$('aiAdd').onclick = () => { aiItems.push({name:'New item', g:100, conf:'', n:{k:0,p:0,c:0,f:0,fi:0,su:0,na:0}}); renderAI(); };
+
+function logAI(){
+  const items = aiItems.filter(it=>it.g>0); if(!items.length){ toast('Add at least one item with a weight'); return; }
+  const saveIt = $('aiSave').checked, meal=$('aiMeal').value, how=document.querySelector('[name=aiHow]:checked').value;
+  const mk = (name, g, n) => { const id='ai:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    S.foods[id] = { id, src:'AI estimate', code:'', name, brand:'', serving:{g, label:`${r0(g)} g portion`}, n, hasN:true, hidden:!saveIt }; return id; };
+  const day = (S.log[sel] ||= []);
+  const add = (foodId, g) => day.push({ id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), foodId, grams:g, meal, ts:Date.now() });
+  if (how==='meal'){
+    const G = items.reduce((a,it)=>a+it.g,0), n={};
+    for (const k of ['k','p','c','f','fi','su','na']) n[k] = items.reduce((a,it)=>a+(it.n[k]||0)*it.g/100,0) / G * 100;
+    add(mk($('aiName').value.trim()||'Meal', G, n), G);
+  } else for (const it of items) add(mk(it.name.trim()||'Item', it.g, {...it.n}), it.g);
+  save(); $('dAI').close(); render(); toast(saveIt ? 'Logged and saved to my foods' : 'Logged');
+}
+
 // ---------- settings ----------
-$('bSettings').onclick = () => { const g=S.goals; $('gK').value=g.k; $('gP').value=g.p; $('gC').value=g.c; $('gF').value=g.f; $('gKey').value=S.apiKey; $('dSet').showModal(); };
-$('fSet').onsubmit = e => { e.preventDefault(); S.goals={k:+$('gK').value||0,p:+$('gP').value||0,c:+$('gC').value||0,f:+$('gF').value||0}; S.apiKey=$('gKey').value.trim()||'DEMO_KEY'; save(); $('dSet').close(); render(); toast('Settings saved'); };
+$('bSettings').onclick = () => { const g=S.goals; $('gK').value=g.k; $('gP').value=g.p; $('gC').value=g.c; $('gF').value=g.f; $('gKey').value=S.apiKey; $('gAKey').value=S.claudeKey||''; $('dSet').showModal(); };
+$('fSet').onsubmit = e => { e.preventDefault(); S.goals={k:+$('gK').value||0,p:+$('gP').value||0,c:+$('gC').value||0,f:+$('gF').value||0}; S.apiKey=$('gKey').value.trim()||'DEMO_KEY'; S.claudeKey=$('gAKey').value.trim(); save(); $('dSet').close(); render(); toast('Settings saved'); };
 $('bExport').onclick = async () => {
   const name=`nutrition-backup-${today()}.json`, blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
   try { const file=new File([blob],name,{type:'application/json'}); if (navigator.canShare?.({files:[file]})) { await navigator.share({files:[file],title:name}); return; } } catch(x){ if (x.name==='AbortError') return; }
