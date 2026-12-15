@@ -20,7 +20,7 @@ A calorie and macro tracker that installs on iPhone (and Android) as a home-scre
 
 - Photo and description estimates call the Claude API (model `claude-opus-5-5`) directly from your
   browser with your own Anthropic API key, created at https://console.anthropic.com. The key is stored only
-  on your device (Settings) and sent only to `api.anthropic.com`. Each estimate costs roughly a cent or two
+  on your device (Settings) and sent only to `api.anthropic.com`. Each estimate typically costs a few cents
   of API usage. Photos are shrunk to at most 1568 px before upload.
 - Estimates are approximate: hidden oils, sauces and portion size can move them by 20% or more.
 
